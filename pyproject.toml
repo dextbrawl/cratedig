@@ -3,7 +3,7 @@ name = "cratedig"
 version = "0.1.0"
 description = "CLI para productores: descarga audio, lo pasa a WAV, detecta el BPM y lo renombra listo para Ableton."
 readme = "README.md"
-license = "MIT"
+license = "GPL-3.0-or-later"
 requires-python = ">=3.11"
 dependencies = [
     "librosa>=0.10",

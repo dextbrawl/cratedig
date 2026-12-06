@@ -5,7 +5,7 @@
 [![uv](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/uv/main/assets/badge/v0.json)](https://github.com/astral-sh/uv)
 [![Ruff](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/ruff/main/assets/badge/v2.json)](https://github.com/astral-sh/ruff)
 ![Análisis](https://img.shields.io/badge/an%C3%A1lisis-DSP%20puro%2C%20sin%20IA-ff69b4)
-[![Licencia](https://img.shields.io/badge/licencia-MIT-green)](LICENSE)
+[![Licencia](https://img.shields.io/badge/licencia-GPL--3.0-blue)](LICENSE)
 
 CLI para productores: baja el audio de una o varias URLs (o una playlist entera), lo convierte a WAV, detecta el BPM y la tonalidad y lo renombra como `<nombre>_<BPM>BPM_<tono>.wav` para arrastrarlo directo a Ableton (o tu DAW).
 
@@ -129,4 +129,8 @@ Esta herramienta es para **uso personal** y con contenido que tengas derecho a u
 
 ## Licencia
 
-[MIT](LICENSE)
+Copyright © 2026 dextbrawl.
+
+cratedig es software libre bajo la [GNU GPL v3.0 o posterior](LICENSE): puedes usarlo, estudiarlo, modificarlo y redistribuirlo, pero cualquier versión que distribuyas (modificada o no) tiene que seguir siendo GPL, con su código fuente y este aviso de copyright.
+
+Lo que **crees con** cratedig (los WAV, tus samples, tu música) es tuyo: la licencia cubre el código de la herramienta, no lo que sale de ella.
