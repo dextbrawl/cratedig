@@ -4,18 +4,28 @@ import sys
 from yt_dlp.utils import DownloadError
 
 from cratedig import __version__
-from cratedig.downloader import descargar_wav, obtener_titulo
+from cratedig.downloader import Entrada, expandir, wav_temporal
 from cratedig.naming import limpiar_nombre
+from cratedig.proceso import Opciones, procesar
 from cratedig.recorte import ErrorRecorte, parse_tiempo
 
 
-def main() -> None:
+def crear_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="cratedig",
-        description="Descarga audio de una URL, lo pasa a WAV y lo renombra con su BPM y tonalidad.",
+        description=(
+            "Descarga audio de una o varias URLs (o playlists), lo pasa a WAV "
+            "y lo renombra con su BPM y tonalidad."
+        ),
     )
-    parser.add_argument("url", help="URL del audio/vídeo")
-    parser.add_argument("destino", help="carpeta donde guardar el WAV")
+    parser.add_argument("urls", nargs="+", metavar="URL", help="URL del audio/vídeo o playlist")
+    parser.add_argument("destino", help="carpeta donde guardar los WAV")
+    parser.add_argument(
+        "-y",
+        "--sin-preguntar",
+        action="store_true",
+        help="no preguntar el nombre: usa el título original",
+    )
     parser.add_argument(
         "--camelot",
         action="store_true",
@@ -45,31 +55,76 @@ def main() -> None:
         help="recorta hasta aquí (83, 1:23 o 1:02:03)",
     )
     parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
-    args = parser.parse_args()
+    return parser
+
+
+def main(argv: list[str] | None = None) -> None:
+    parser = crear_parser()
+    args = parser.parse_args(argv)
+    if "://" in args.destino:
+        # `cratedig URL1 URL2` sin carpeta: la última URL acabaría como nombre de carpeta
+        parser.error("falta la carpeta de destino (va al final, después de las URLs)")
     if args.start is not None and args.end is not None and args.end <= args.start:
         parser.error("--end tiene que ir después de --start")
 
-    try:
-        titulo = obtener_titulo(args.url)
-        nombre = input(f"Nombre del archivo [{titulo}]: ").strip() or titulo
-        nombre = limpiar_nombre(nombre)
+    opciones = Opciones(
+        tonalidad=not args.sin_tonalidad,
+        camelot=args.camelot,
+        bpm_rango=args.bpm_range,
+        inicio=args.start,
+        fin=args.end,
+    )
 
-        descargar_wav(
-            args.url,
-            args.destino,
-            nombre,
-            tonalidad=not args.sin_tonalidad,
-            camelot=args.camelot,
-            bpm_rango=args.bpm_range,
-            inicio=args.start,
-            fin=args.end,
-        )
-    except DownloadError as e:
-        sys.exit(f"error: {_mensaje_limpio(e)}")
-    except ErrorRecorte as e:
-        sys.exit(f"error: {e}")
+    guardados: list[str] = []
+    fallos: list[tuple[str, str]] = []
+    try:
+        # primero se expanden todas (playlists → pistas) para numerar sobre el total
+        entradas: list[Entrada] = []
+        for url in args.urls:
+            try:
+                nuevas = expandir(url)
+            except DownloadError as e:
+                _fallo(fallos, url, _mensaje_limpio(e))
+                continue
+            if not nuevas:
+                _fallo(fallos, url, "la playlist está vacía o no tiene pistas disponibles")
+                continue
+            if len(nuevas) > 1:
+                print(f"📀 Playlist con {len(nuevas)} pistas")
+            entradas.extend(nuevas)
+
+        for i, entrada in enumerate(entradas, 1):
+            if len(entradas) > 1:
+                print(f"\n[{i}/{len(entradas)}] {entrada.titulo}")
+            try:
+                guardados.append(_bajar(entrada, args.destino, opciones, args.sin_preguntar))
+            except DownloadError as e:
+                _fallo(fallos, entrada.titulo, _mensaje_limpio(e))
+            except ErrorRecorte as e:
+                _fallo(fallos, entrada.titulo, str(e))
     except (KeyboardInterrupt, EOFError):
         sys.exit("\ncancelado")
+
+    if len(guardados) + len(fallos) > 1:
+        print(f"\n✅ {len(guardados)} guardados, ❌ {len(fallos)} con error")
+        for titulo, msg in fallos:
+            print(f"   - {titulo}: {msg}", file=sys.stderr)
+    if fallos:
+        sys.exit(1)
+
+
+def _bajar(entrada: Entrada, destino: str, opciones: Opciones, sin_preguntar: bool) -> str:
+    nombre = entrada.titulo
+    if not sin_preguntar:
+        nombre = input(f"Nombre del archivo [{entrada.titulo}]: ").strip() or entrada.titulo
+    nombre = limpiar_nombre(nombre)
+    with wav_temporal(entrada.url, destino) as ruta_wav:
+        return procesar(ruta_wav, destino, nombre, opciones)
+
+
+def _fallo(fallos: list[tuple[str, str]], titulo: str, msg: str) -> None:
+    print(f"error: {msg}", file=sys.stderr)
+    fallos.append((titulo, msg))
 
 
 def tiempo(texto: str) -> float:
@@ -87,7 +142,9 @@ def rango_bpm(texto: str) -> tuple[float, float]:
     except ValueError:
         raise argparse.ArgumentTypeError(f"'{texto}' no es un rango tipo 90-180") from None
     if not 0 < minimo < maximo:
-        raise argparse.ArgumentTypeError(f"'{texto}': el mínimo tiene que ser >0 y menor que el máximo")
+        raise argparse.ArgumentTypeError(
+            f"'{texto}': el mínimo tiene que ser >0 y menor que el máximo"
+        )
     return minimo, maximo
 
 

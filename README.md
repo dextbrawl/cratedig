@@ -1,6 +1,6 @@
 # cratedig
 
-CLI para productores: baja el audio de una URL, lo convierte a WAV, detecta el BPM y la tonalidad y lo renombra como `<nombre>_<BPM>BPM_<tono>.wav` para arrastrarlo directo a Ableton (o tu DAW).
+CLI para productores: baja el audio de una o varias URLs (o una playlist entera), lo convierte a WAV, detecta el BPM y la tonalidad y lo renombra como `<nombre>_<BPM>BPM_<tono>.wav` para arrastrarlo directo a Ableton (o tu DAW).
 
 ```
 $ cratedig https://... ./samples
@@ -46,13 +46,22 @@ pip install -e .
 ## Uso
 
 ```bash
-cratedig <URL> <carpeta_destino>
+cratedig <URL> [<URL> ...] <carpeta_destino> [opciones]
 ```
 
-Te pregunta el nombre del archivo (Enter = título original) y guarda `<nombre>_<BPM>BPM_<tono>.wav` en la carpeta destino.
+Por cada pista te pregunta el nombre del archivo (Enter = título original) y guarda `<nombre>_<BPM>BPM_<tono>.wav` en la carpeta destino. Si ya existe un archivo con ese nombre, guarda `_2`, `_3`... en vez de pisarlo.
+
+Puedes pasar varias URLs y playlists a la vez; si una falla, las demás siguen y al final sale un resumen.
+
+```bash
+cratedig https://... https://... ./samples           # varias URLs
+cratedig https://...playlist... ./samples -y         # playlist entera sin preguntar nombres
+cratedig https://... ./samples --start 1:23 --end 1:45 --bpm-range 90-180
+```
 
 | Opción | Qué hace |
 |---|---|
+| `-y`, `--sin-preguntar` | No pregunta el nombre: usa el título original |
 | `--camelot` | Tonalidad en notación Camelot (`fufunk_120BPM_8A.wav`), útil para mezclar en armonía |
 | `--sin-tonalidad` | Solo BPM (`fufunk_120BPM.wav`), más rápido |
 | `--start 1:23` / `--end 1:45` | Se queda solo con ese trozo (vale `83`, `1:23`, `1:02:03`). El BPM y la tonalidad se calculan sobre el trozo |
@@ -61,6 +70,16 @@ Te pregunta el nombre del archivo (Enter = título original) y guarda `<nombre>_
 > ⚠️ La detección de BPM a veces sale a la mitad o al doble (80 vs 160). Si sabes por dónde anda el género, usa `--bpm-range` (p. ej. `70-140` para hip hop, `120-180` para house/techno/DnB).
 >
 > ⚠️ La tonalidad se estima con perfiles de Krumhansl-Schmuckler: a veces confunde una tonalidad con su relativa (C vs Am) o con la de una quinta. En samples cortos o muy percusivos, tómala como orientación.
+>
+> 💡 Si un enlace que antes funcionaba empieza a fallar, casi siempre es que la web ha cambiado y toca actualizar yt-dlp: `uv tool upgrade cratedig` (instalación global) o `uv lock --upgrade-package yt-dlp && uv sync` (desarrollo).
+
+## Cómo funciona
+
+Todo es procesado de señal clásico, sin modelos de IA:
+
+- **BPM**: `librosa.beat.beat_track` detecta los ataques (onsets) y busca su periodicidad.
+- **Tonalidad**: se separa la parte armónica (HPSS, para que la batería no ensucie), se calcula el cromagrama (energía de cada una de las 12 notas, con la transformada Q constante) y se correlaciona con los 24 perfiles de tonalidad de Krumhansl-Kessler; gana el que más se parece.
+- **Recorte**: se descarga entero y se corta el WAV exacto a la muestra antes de analizar.
 
 ## Desarrollo
 
@@ -68,6 +87,7 @@ Te pregunta el nombre del archivo (Enter = título original) y guarda `<nombre>_
 uv sync                 # instala deps + grupo dev
 uv run pytest           # tests
 uv run ruff check .     # lint
+uv run ruff format .    # formato
 uv export --no-dev --no-hashes -o requirements.txt   # regenerar requirements.txt
 ```
 
@@ -76,12 +96,14 @@ uv export --no-dev --no-hashes -o requirements.txt   # regenerar requirements.tx
 ```
 cratedig/
 ├── src/cratedig/
-│   ├── cli.py          # argumentos y flujo principal
-│   ├── downloader.py   # descarga con yt-dlp + renombrado
+│   ├── cli.py          # argumentos, varias URLs/playlists y resumen
+│   ├── downloader.py   # yt-dlp: expandir playlists y descargar a WAV temporal
+│   ├── proceso.py      # recorte → análisis → nombre final
 │   ├── analysis.py     # detección de BPM y tonalidad con librosa
 │   ├── recorte.py      # recorte del WAV (--start / --end)
 │   └── naming.py       # limpieza de nombres de archivo
 ├── tests/
+├── .github/workflows/  # CI: ruff + pytest
 ├── pyproject.toml
 ├── uv.lock
 └── requirements.txt
@@ -92,8 +114,10 @@ cratedig/
 - [x] Detección de tonalidad (`fufunk_120BPM_Am.wav`, opción Camelot `8A`)
 - [x] Corrección mitad/doble de BPM (`--bpm-range 90-180`)
 - [x] Recorte (`--start 1:23 --end 1:45`)
-- [ ] Separación de stems opcional con demucs (`--stems`)
-- [ ] Varias URLs / playlists, flag para no preguntar nombre
+- [x] Varias URLs / playlists, flag para no preguntar nombre
+- [x] CI (ruff + pytest)
+- [ ] GIF de demo en el README
+- [ ] Separación de stems con técnicas clásicas (HPSS, REPET), sin IA
 
 ## Aviso legal
 

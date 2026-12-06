@@ -1,12 +1,12 @@
 import os
 import shutil
+import tempfile
+from collections.abc import Iterator
+from contextlib import contextmanager
+from dataclasses import dataclass
 
 import yt_dlp
 from yt_dlp.utils import DownloadError
-
-from cratedig.analysis import ajustar_bpm, analizar, calcular_bpm
-from cratedig.naming import nombre_con_bpm
-from cratedig.recorte import formatear_tiempo, recortar_wav
 
 
 # Logger pa quitar el ruido de yt-dlp
@@ -22,14 +22,21 @@ class Logger:
         pass
 
 
+@dataclass(frozen=True)
+class Entrada:
+    url: str
+    titulo: str
+
+
 def _ejecutar(ydl_opts: dict, accion):
     """Corre yt-dlp convirtiendo sus fallos internos en DownloadError con una pista útil.
 
     Cuando una web cambia, el extractor de yt-dlp revienta con excepciones random
     (HTMLParseError, KeyError...) en vez de DownloadError. Casi siempre se arregla actualizando.
     """
+    opts = {"quiet": True, "logger": Logger(), "noplaylist": True, **ydl_opts}
     try:
-        with yt_dlp.YoutubeDL(ydl_opts) as ydl:
+        with yt_dlp.YoutubeDL(opts) as ydl:
             return accion(ydl)
     except DownloadError:
         raise
@@ -40,75 +47,44 @@ def _ejecutar(ydl_opts: dict, accion):
         ) from e
 
 
-def obtener_titulo(url: str) -> str:
-    ydl_opts = {"quiet": True, "logger": Logger()}
-    info = _ejecutar(ydl_opts, lambda ydl: ydl.extract_info(url, download=False))
-    return info.get("title", "audio")
+def expandir(url: str) -> list[Entrada]:
+    """Una URL → sus pistas: una sola, o todas si es una playlist.
+
+    Un vídeo con `&list=` en la URL cuenta como vídeo suelto (`noplaylist`); solo los enlaces
+    de playlist de verdad se expanden.
+    """
+    info = _ejecutar(
+        {"extract_flat": "in_playlist"},
+        lambda ydl: ydl.extract_info(url, download=False),
+    )
+    if info.get("_type") != "playlist":
+        return [Entrada(url, info.get("title") or "audio")]
+    entradas = []
+    for e in info.get("entries") or []:
+        url_pista = e and (e.get("url") or e.get("webpage_url"))
+        if url_pista:
+            entradas.append(Entrada(url_pista, e.get("title") or "audio"))
+    return entradas
 
 
-def descargar_wav(
-    url: str,
-    output_path: str,
-    nombre_archivo: str,
-    tonalidad: bool = True,
-    camelot: bool = False,
-    bpm_rango: tuple[float, float] | None = None,
-    inicio: float | None = None,
-    fin: float | None = None,
-) -> str:
-    os.makedirs(output_path, exist_ok=True)
+@contextmanager
+def wav_temporal(url: str, destino: str) -> Iterator[str]:
+    """Descarga el audio como WAV en una carpeta temporal dentro de `destino`.
 
-    print("🎵 Descargando...")
-
-    ruta_base = os.path.join(output_path, nombre_archivo)
-    ydl_opts = {
-        "format": "bestaudio/best",
-        "outtmpl": ruta_base + ".%(ext)s",
-        "quiet": True,
-        "logger": Logger(),
-        "postprocessors": [{"key": "FFmpegExtractAudio", "preferredcodec": "wav"}],
-    }
-    _ejecutar(ydl_opts, lambda ydl: ydl.download([url]))
-
-    ruta_wav = ruta_base + ".wav"
-
-    if inicio is not None or fin is not None:
-        desde = formatear_tiempo(inicio or 0)
-        hasta = formatear_tiempo(fin) if fin is not None else "final"
-        print(f"✂️  Recortando {desde} → {hasta}...")
-        try:
-            recortar_wav(ruta_wav, inicio, fin)
-        except Exception:
-            os.remove(ruta_wav)  # que no quede el WAV entero a medias
-            raise
-
-    clave = None
-    if tonalidad:
-        print("🥁 Analizando BPM y tonalidad...")
-        bpm, tono = analizar(ruta_wav)
-        if tono:
-            clave = tono.camelot if camelot else tono.nombre
-    else:
-        print("🥁 Analizando BPM...")
-        bpm = calcular_bpm(ruta_wav)
-
-    bpm_original = round(bpm)
-    if bpm_rango:
-        bpm = ajustar_bpm(bpm, bpm_rango)
-    bpm = round(bpm)
-
-    nuevo_nombre = nombre_con_bpm(nombre_archivo, bpm, clave)
-    ruta_nueva = os.path.join(output_path, nuevo_nombre)
-    shutil.move(ruta_wav, ruta_nueva)
-
-    if bpm != bpm_original:
-        minimo, maximo = bpm_rango
-        print(f"BPM detectado: {bpm_original} → {bpm} (ajustado al rango {minimo:g}-{maximo:g})")
-    else:
-        print(f"BPM detectado: {bpm}")
-    if clave:
-        print(f"Tonalidad detectada: {tono.nombre} ({tono.camelot})")
-    elif tonalidad:
-        print("No se ha podido detectar la tonalidad (¿silencio o solo percusión?)")
-    print(f"God. Guardado como: {nuevo_nombre}")
-    return ruta_nueva
+    Al salir del `with` la carpeta se borra con lo que quede dentro, así que el que use el WAV
+    tiene que moverlo fuera. Pase lo que pase (error, Ctrl+C) no quedan restos a medias, y un
+    `.wav` que ya tuvieras en `destino` nunca se confunde con la descarga.
+    """
+    os.makedirs(destino, exist_ok=True)
+    tmp = tempfile.mkdtemp(prefix=".cratedig-", dir=destino)
+    try:
+        print("🎵 Descargando...")
+        ydl_opts = {
+            "format": "bestaudio/best",
+            "outtmpl": os.path.join(tmp, "audio.%(ext)s"),
+            "postprocessors": [{"key": "FFmpegExtractAudio", "preferredcodec": "wav"}],
+        }
+        _ejecutar(ydl_opts, lambda ydl: ydl.download([url]))
+        yield os.path.join(tmp, "audio.wav")
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
