@@ -55,8 +55,9 @@ Te pregunta el nombre del archivo (Enter = título original) y guarda `<nombre>_
 |---|---|
 | `--camelot` | Tonalidad en notación Camelot (`fufunk_120BPM_8A.wav`), útil para mezclar en armonía |
 | `--sin-tonalidad` | Solo BPM (`fufunk_120BPM.wav`), más rápido |
+| `--bpm-range 90-180` | Dobla o divide a la mitad el BPM hasta que caiga en el rango (arregla el típico 80 vs 160) |
 
-> ⚠️ La detección de BPM a veces sale a la mitad o al doble (80 vs 160). Revísalo de oído.
+> ⚠️ La detección de BPM a veces sale a la mitad o al doble (80 vs 160). Si sabes por dónde anda el género, usa `--bpm-range` (p. ej. `70-140` para hip hop, `120-180` para house/techno/DnB).
 >
 > ⚠️ La tonalidad se estima con perfiles de Krumhansl-Schmuckler: a veces confunde una tonalidad con su relativa (C vs Am) o con la de una quinta. En samples cortos o muy percusivos, tómala como orientación.
 
@@ -87,7 +88,7 @@ cratedig/
 ## Roadmap
 
 - [x] Detección de tonalidad (`fufunk_120BPM_Am.wav`, opción Camelot `8A`)
-- [ ] Corrección mitad/doble de BPM (`--bpm-range 90-180`)
+- [x] Corrección mitad/doble de BPM (`--bpm-range 90-180`)
 - [ ] Recorte (`--start 1:23 --end 1:45`)
 - [ ] Separación de stems opcional con demucs (`--stems`)
 - [ ] Varias URLs / playlists, flag para no preguntar nombre

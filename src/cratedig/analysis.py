@@ -47,10 +47,28 @@ def estimar_tonalidad(chroma: np.ndarray) -> Tonalidad | None:
     return mejor
 
 
-def _bpm(y: np.ndarray, sr: int) -> int:
+def ajustar_bpm(bpm: float, rango: tuple[float, float]) -> float:
+    """Multiplica/divide por 2 hasta que el BPM cae en `rango` (arregla el típico 80 vs 160).
+
+    Si el rango es más estrecho que una octava puede que ningún múltiplo caiga dentro:
+    entonces se queda con el que más se acerque.
+    """
+    minimo, maximo = rango
+    if bpm <= 0:
+        return bpm
+    while bpm > maximo:
+        bpm /= 2
+    while bpm < minimo:
+        bpm *= 2
+    if bpm > maximo and bpm - maximo > minimo - bpm / 2:
+        bpm /= 2
+    return bpm
+
+
+def _bpm(y: np.ndarray, sr: int) -> float:
     tempo, _ = librosa.beat.beat_track(y=y, sr=sr)
     # librosa >=0.10 devuelve array, versiones viejas un float
-    return round(float(np.atleast_1d(tempo)[0]))
+    return float(np.atleast_1d(tempo)[0])
 
 
 def _tonalidad(y: np.ndarray, sr: int) -> Tonalidad | None:
@@ -60,12 +78,12 @@ def _tonalidad(y: np.ndarray, sr: int) -> Tonalidad | None:
     return estimar_tonalidad(chroma.mean(axis=1))
 
 
-def analizar(ruta_wav: str) -> tuple[int, Tonalidad | None]:
-    """Carga el audio una vez y devuelve (BPM, tonalidad)."""
+def analizar(ruta_wav: str) -> tuple[float, Tonalidad | None]:
+    """Carga el audio una vez y devuelve (BPM sin redondear, tonalidad)."""
     y, sr = librosa.load(ruta_wav, sr=None)
     return _bpm(y, sr), _tonalidad(y, sr)
 
 
-def calcular_bpm(ruta_wav: str) -> int:
+def calcular_bpm(ruta_wav: str) -> float:
     y, sr = librosa.load(ruta_wav, sr=None)
     return _bpm(y, sr)

@@ -25,6 +25,12 @@ def main() -> None:
         action="store_true",
         help="no detectar tonalidad (más rápido), solo BPM",
     )
+    parser.add_argument(
+        "--bpm-range",
+        type=rango_bpm,
+        metavar="MIN-MAX",
+        help="dobla o divide a la mitad el BPM hasta que caiga en este rango (p. ej. 90-180)",
+    )
     parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
     args = parser.parse_args()
 
@@ -39,11 +45,23 @@ def main() -> None:
             nombre,
             tonalidad=not args.sin_tonalidad,
             camelot=args.camelot,
+            bpm_rango=args.bpm_range,
         )
     except DownloadError as e:
         sys.exit(f"error: {_mensaje_limpio(e)}")
     except (KeyboardInterrupt, EOFError):
         sys.exit("\ncancelado")
+
+
+def rango_bpm(texto: str) -> tuple[float, float]:
+    """`"90-180"` → `(90.0, 180.0)`, para argparse."""
+    try:
+        minimo, maximo = (float(x) for x in texto.split("-"))
+    except ValueError:
+        raise argparse.ArgumentTypeError(f"'{texto}' no es un rango tipo 90-180") from None
+    if not 0 < minimo < maximo:
+        raise argparse.ArgumentTypeError(f"'{texto}': el mínimo tiene que ser >0 y menor que el máximo")
+    return minimo, maximo
 
 
 def _mensaje_limpio(e: DownloadError) -> str:

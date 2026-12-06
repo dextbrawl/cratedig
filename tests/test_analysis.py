@@ -7,6 +7,7 @@ from cratedig.analysis import (
     PERFIL_MENOR,
     Tonalidad,
     _tonalidad,
+    ajustar_bpm,
     estimar_tonalidad,
 )
 
@@ -119,3 +120,37 @@ def test_chroma_plano_no_da_tonalidad():
 
 def test_silencio_no_da_tonalidad():
     assert _tonalidad(np.zeros(22050 * 2, dtype=np.float32), 22050) is None
+
+
+# --- corrección mitad/doble de BPM ---
+
+
+@pytest.mark.parametrize(
+    "bpm, rango, esperado",
+    [
+        (80, (90, 180), 160),  # a la mitad → se dobla
+        (161, (70, 140), 80.5),  # al doble → se divide
+        (320, (90, 180), 160),  # varias octavas por arriba
+        (40, (90, 180), 160),  # varias octavas por abajo
+        (120, (90, 180), 120),  # ya en rango, no se toca
+        (90, (90, 180), 90),  # en el borde
+        (180, (90, 180), 180),
+    ],
+)
+def test_ajustar_bpm(bpm, rango, esperado):
+    assert ajustar_bpm(bpm, rango) == pytest.approx(esperado)
+
+
+def test_ajustar_bpm_rango_estrecho_se_queda_con_el_mas_cercano():
+    # 130 no cabe en 100-120 ni a la mitad (65): 130 está más cerca
+    assert ajustar_bpm(130, (100, 120)) == 130
+    # 230 → 115 sí cae dentro
+    assert ajustar_bpm(230, (100, 120)) == 115
+    # 210 → 105 dentro
+    assert ajustar_bpm(210, (100, 120)) == 105
+    # 250 → 125: más cerca que 62.5
+    assert ajustar_bpm(250, (100, 120)) == 125
+
+
+def test_ajustar_bpm_cero_no_se_cuelga():
+    assert ajustar_bpm(0, (90, 180)) == 0

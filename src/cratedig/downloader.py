@@ -3,7 +3,7 @@ import shutil
 
 import yt_dlp
 
-from cratedig.analysis import analizar, calcular_bpm
+from cratedig.analysis import ajustar_bpm, analizar, calcular_bpm
 from cratedig.naming import nombre_con_bpm
 
 
@@ -33,6 +33,7 @@ def descargar_wav(
     nombre_archivo: str,
     tonalidad: bool = True,
     camelot: bool = False,
+    bpm_rango: tuple[float, float] | None = None,
 ) -> str:
     os.makedirs(output_path, exist_ok=True)
 
@@ -61,11 +62,20 @@ def descargar_wav(
         print("🥁 Analizando BPM...")
         bpm = calcular_bpm(ruta_wav)
 
+    bpm_original = round(bpm)
+    if bpm_rango:
+        bpm = ajustar_bpm(bpm, bpm_rango)
+    bpm = round(bpm)
+
     nuevo_nombre = nombre_con_bpm(nombre_archivo, bpm, clave)
     ruta_nueva = os.path.join(output_path, nuevo_nombre)
     shutil.move(ruta_wav, ruta_nueva)
 
-    print(f"BPM detectado: {bpm}")
+    if bpm != bpm_original:
+        minimo, maximo = bpm_rango
+        print(f"BPM detectado: {bpm_original} → {bpm} (ajustado al rango {minimo:g}-{maximo:g})")
+    else:
+        print(f"BPM detectado: {bpm}")
     if clave:
         print(f"Tonalidad detectada: {tono.nombre} ({tono.camelot})")
     elif tonalidad:
