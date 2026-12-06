@@ -8,6 +8,7 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
 
+import imageio_ffmpeg
 import yt_dlp
 from yt_dlp.utils import DownloadError
 
@@ -70,6 +71,17 @@ def expandir(url: str) -> list[Entrada]:
     return entradas
 
 
+def _opciones_ffmpeg() -> dict:
+    """Si hay ffmpeg en el PATH se usa ese; si no, el binario estático que trae imageio-ffmpeg.
+
+    imageio-ffmpeg no trae ffprobe, pero a yt-dlp le da igual: sin ffprobe saca el códec
+    con `ffmpeg -i`.
+    """
+    if shutil.which("ffmpeg"):
+        return {}
+    return {"ffmpeg_location": imageio_ffmpeg.get_ffmpeg_exe()}
+
+
 @contextmanager
 def wav_temporal(url: str, destino: str) -> Iterator[str]:
     """Descarga el audio como WAV en una carpeta temporal dentro de `destino`.
@@ -86,6 +98,7 @@ def wav_temporal(url: str, destino: str) -> Iterator[str]:
             "format": "bestaudio/best",
             "outtmpl": os.path.join(tmp, "audio.%(ext)s"),
             "postprocessors": [{"key": "FFmpegExtractAudio", "preferredcodec": "wav"}],
+            **_opciones_ffmpeg(),
         }
         _ejecutar(ydl_opts, lambda ydl: ydl.download([url]))
         yield os.path.join(tmp, "audio.wav")

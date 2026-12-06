@@ -15,6 +15,8 @@ decorator==5.3.2
     # via librosa
 idna==3.21
     # via requests
+imageio-ffmpeg==0.8.2
+    # via cratedig
 joblib==1.6.0
     # via
     #   librosa

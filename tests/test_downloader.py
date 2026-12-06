@@ -153,3 +153,38 @@ def test_audio_wav_previo_en_destino_no_se_toca(descarga, tmp_path):
     with wav_temporal("https://ejemplo/v", str(tmp_path)) as ruta:
         assert ruta != str(previo)
     assert previo.read_bytes() == b"mio"
+
+
+# --- ffmpeg del sistema o el de imageio-ffmpeg ---
+
+
+def test_con_ffmpeg_en_path_no_pasa_ffmpeg_location(descarga, tmp_path, monkeypatch):
+    monkeypatch.setattr(downloader.shutil, "which", lambda nombre: "/usr/bin/ffmpeg")
+    monkeypatch.setattr(downloader.imageio_ffmpeg, "get_ffmpeg_exe", lambda: pytest.fail("no toca"))
+    opts = {}
+
+    class YDL(YDLDescarga):
+        def __init__(self, o):
+            super().__init__(o)
+            opts.update(o)
+
+    monkeypatch.setattr(downloader.yt_dlp, "YoutubeDL", YDL)
+    with wav_temporal("https://ejemplo/v", str(tmp_path)):
+        pass
+    assert "ffmpeg_location" not in opts
+
+
+def test_sin_ffmpeg_en_path_usa_el_de_imageio(descarga, tmp_path, monkeypatch):
+    monkeypatch.setattr(downloader.shutil, "which", lambda nombre: None)
+    monkeypatch.setattr(downloader.imageio_ffmpeg, "get_ffmpeg_exe", lambda: "/fake/ffmpeg-bin")
+    opts = {}
+
+    class YDL(YDLDescarga):
+        def __init__(self, o):
+            super().__init__(o)
+            opts.update(o)
+
+    monkeypatch.setattr(downloader.yt_dlp, "YoutubeDL", YDL)
+    with wav_temporal("https://ejemplo/v", str(tmp_path)):
+        pass
+    assert opts["ffmpeg_location"] == "/fake/ffmpeg-bin"
