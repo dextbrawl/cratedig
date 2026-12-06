@@ -2,12 +2,14 @@
 # Copyright (C) 2026 dextbrawl
 
 import argparse
+import os
 import sys
 
 from yt_dlp.utils import DownloadError
 
 from cratedig import __version__
 from cratedig.downloader import Entrada, expandir, wav_temporal
+from cratedig.local import Archivo, buscar_audios, procesar_local
 from cratedig.naming import limpiar_nombre
 from cratedig.proceso import Opciones, procesar
 from cratedig.recorte import ErrorRecorte, parse_tiempo
@@ -17,17 +19,23 @@ def crear_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="cratedig",
         description=(
-            "Descarga audio de una o varias URLs (o playlists), lo pasa a WAV "
-            "y lo renombra con su BPM y tonalidad."
+            "Descarga audio de URLs (o playlists) o toma archivos y carpetas locales, "
+            "y lo guarda con su BPM y tonalidad en el nombre. Los locales se copian "
+            "(el original no se toca) y conservan su formato."
         ),
     )
-    parser.add_argument("urls", nargs="+", metavar="URL", help="URL del audio/vídeo o playlist")
-    parser.add_argument("destino", help="carpeta donde guardar los WAV")
+    parser.add_argument(
+        "fuentes",
+        nargs="+",
+        metavar="FUENTE",
+        help="URL (audio/vídeo o playlist), archivo de audio o carpeta (se recorre entera)",
+    )
+    parser.add_argument("destino", help="carpeta donde guardar los resultados")
     parser.add_argument(
         "-y",
         "--sin-preguntar",
         action="store_true",
-        help="no preguntar el nombre: usa el título original",
+        help="no preguntar el nombre: usa el título original (solo URLs)",
     )
     parser.add_argument(
         "--camelot",
@@ -66,7 +74,15 @@ def main(argv: list[str] | None = None) -> None:
     args = parser.parse_args(argv)
     if "://" in args.destino:
         # `cratedig URL1 URL2` sin carpeta: la última URL acabaría como nombre de carpeta
-        parser.error("falta la carpeta de destino (va al final, después de las URLs)")
+        parser.error("falta la carpeta de destino (va al final, después de las fuentes)")
+    locales = [f for f in args.fuentes if "://" not in f]
+    for ruta in locales:
+        if not os.path.exists(ruta):
+            parser.error(f"no existe: {ruta}")
+        if os.path.isdir(ruta) and os.path.realpath(ruta) == os.path.realpath(args.destino):
+            parser.error(f"el destino no puede ser la misma carpeta que la fuente: {ruta}")
+    if locales and (args.start is not None or args.end is not None):
+        parser.error("--start/--end solo funcionan con URLs")
     if args.start is not None and args.end is not None and args.end <= args.start:
         parser.error("--end tiene que ir después de --start")
 
@@ -78,19 +94,26 @@ def main(argv: list[str] | None = None) -> None:
         fin=args.end,
     )
 
-    guardados: list[str] = []
+    guardados = 0
+    saltados = 0
     fallos: list[tuple[str, str]] = []
     try:
-        # primero se expanden todas (playlists → pistas) para numerar sobre el total
-        entradas: list[Entrada] = []
-        for url in args.urls:
+        # primero se expande todo (playlists → pistas, carpetas → archivos) para numerar
+        entradas: list[Entrada | Archivo] = []
+        for fuente in args.fuentes:
+            if "://" not in fuente:
+                audios = buscar_audios(fuente, args.destino)
+                if not audios:
+                    _fallo(fallos, fuente, "no hay archivos de audio")
+                entradas.extend(audios)
+                continue
             try:
-                nuevas = expandir(url)
+                nuevas = expandir(fuente)
             except DownloadError as e:
-                _fallo(fallos, url, _mensaje_limpio(e))
+                _fallo(fallos, fuente, _mensaje_limpio(e))
                 continue
             if not nuevas:
-                _fallo(fallos, url, "la playlist está vacía o no tiene pistas disponibles")
+                _fallo(fallos, fuente, "la playlist está vacía o no tiene pistas disponibles")
                 continue
             if len(nuevas) > 1:
                 print(f"📀 Playlist con {len(nuevas)} pistas")
@@ -100,16 +123,28 @@ def main(argv: list[str] | None = None) -> None:
             if len(entradas) > 1:
                 print(f"\n[{i}/{len(entradas)}] {entrada.titulo}")
             try:
-                guardados.append(_bajar(entrada, args.destino, opciones, args.sin_preguntar))
+                if isinstance(entrada, Archivo):
+                    estado, _ = procesar_local(entrada, args.destino, opciones)
+                    if estado == "ya_estaba":
+                        saltados += 1
+                    else:
+                        guardados += 1
+                else:
+                    _bajar(entrada, args.destino, opciones, args.sin_preguntar)
+                    guardados += 1
             except DownloadError as e:
                 _fallo(fallos, entrada.titulo, _mensaje_limpio(e))
             except ErrorRecorte as e:
                 _fallo(fallos, entrada.titulo, str(e))
+            except Exception as e:
+                if not isinstance(entrada, Archivo):
+                    raise
+                _fallo(fallos, entrada.titulo, f"no se pudo procesar ({e})")
     except (KeyboardInterrupt, EOFError):
         sys.exit("\ncancelado")
 
-    if len(guardados) + len(fallos) > 1:
-        print(f"\n✅ {len(guardados)} guardados, ❌ {len(fallos)} con error")
+    if guardados + saltados + len(fallos) > 1:
+        print(f"\n✅ {guardados} guardados, ⏭️ {saltados} ya estaban, ❌ {len(fallos)} con error")
         for titulo, msg in fallos:
             print(f"   - {titulo}: {msg}", file=sys.stderr)
     if fallos:

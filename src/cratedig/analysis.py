@@ -1,10 +1,17 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 dextbrawl
 
+import warnings
+from collections.abc import Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass
 
 import librosa
 import numpy as np
+
+# un golpe suelto (one-shot) no tiene tempo: por debajo de esto o con menos beats, BPM = None
+DURACION_MIN_BPM = 2.0
+BEATS_MIN_BPM = 4
 
 NOTAS = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"]
 
@@ -68,8 +75,13 @@ def ajustar_bpm(bpm: float, rango: tuple[float, float]) -> float:
     return bpm
 
 
-def _bpm(y: np.ndarray, sr: int) -> float:
-    tempo, _ = librosa.beat.beat_track(y=y, sr=sr)
+def _bpm(y: np.ndarray, sr: int) -> float | None:
+    """BPM, o None si el audio es un one-shot (muy corto o con menos de 4 beats)."""
+    if len(y) / sr < DURACION_MIN_BPM:
+        return None
+    tempo, beats = librosa.beat.beat_track(y=y, sr=sr)
+    if len(beats) < BEATS_MIN_BPM:
+        return None
     # librosa >=0.10 devuelve array, versiones viejas un float
     return float(np.atleast_1d(tempo)[0])
 
@@ -81,12 +93,25 @@ def _tonalidad(y: np.ndarray, sr: int) -> Tonalidad | None:
     return estimar_tonalidad(chroma.mean(axis=1))
 
 
-def analizar(ruta_wav: str) -> tuple[float, Tonalidad | None]:
-    """Carga el audio una vez y devuelve (BPM sin redondear, tonalidad)."""
-    y, sr = librosa.load(ruta_wav, sr=None)
-    return _bpm(y, sr), _tonalidad(y, sr)
+def analizar(ruta: str, max_duracion: float | None = None) -> tuple[float | None, Tonalidad | None]:
+    """Carga el audio una vez y devuelve (BPM sin redondear o None, tonalidad).
+
+    `max_duracion` (segundos) limita cuánto audio se analiza.
+    """
+    with _sin_avisos():
+        y, sr = librosa.load(ruta, sr=None, duration=max_duracion)
+        return _bpm(y, sr), _tonalidad(y, sr)
 
 
-def calcular_bpm(ruta_wav: str) -> float:
-    y, sr = librosa.load(ruta_wav, sr=None)
-    return _bpm(y, sr)
+def calcular_bpm(ruta: str, max_duracion: float | None = None) -> float | None:
+    with _sin_avisos():
+        y, sr = librosa.load(ruta, sr=None, duration=max_duracion)
+        return _bpm(y, sr)
+
+
+@contextmanager
+def _sin_avisos() -> Iterator[None]:
+    """librosa avisa por consola con audios cortos (`n_fft too large`...): ruido para el usuario."""
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        yield

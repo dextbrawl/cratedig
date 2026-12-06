@@ -154,3 +154,9 @@ def test_ajustar_bpm_rango_estrecho_se_queda_con_el_mas_cercano():
 
 def test_ajustar_bpm_cero_no_se_cuelga():
     assert ajustar_bpm(0, (90, 180)) == 0
+
+
+def test_one_shot_corto_sin_bpm():
+    from cratedig.analysis import _bpm
+
+    assert _bpm(np.random.default_rng(0).normal(0, 0.1, 22050), 22050) is None

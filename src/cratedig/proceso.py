@@ -30,27 +30,52 @@ def procesar(ruta_wav: str, destino: str, nombre: str, opciones: Opciones) -> st
         print(f"✂️ Recortando {desde} → {hasta}...")
         recortar_wav(ruta_wav, opciones.inicio, opciones.fin)
 
+    nombre_final, bpm, bpm_original, tono = _analizar(ruta_wav, nombre, ".wav", opciones)
+    ruta_final = ruta_libre(destino, nombre_final)
+    shutil.move(ruta_wav, ruta_final)
+    _informar(bpm, bpm_original, tono, opciones, ruta_final)
+    return ruta_final
+
+
+def procesar_copia(
+    ruta: str, carpeta: str, nombre: str, ext: str, opciones: Opciones, max_duracion: float
+) -> str:
+    """Analiza `ruta` (sin tocarla) y la COPIA a `carpeta` como `<nombre>_<BPM>BPM_<tono><ext>`."""
+    nombre_final, bpm, bpm_original, tono = _analizar(ruta, nombre, ext, opciones, max_duracion)
+    os.makedirs(carpeta, exist_ok=True)
+    ruta_final = ruta_libre(carpeta, nombre_final)
+    shutil.copy2(ruta, ruta_final)
+    _informar(bpm, bpm_original, tono, opciones, ruta_final)
+    return ruta_final
+
+
+def _analizar(ruta, nombre, ext, opciones, max_duracion=None):
+    """Devuelve (nombre de archivo final, bpm, bpm sin ajustar, tonalidad)."""
+    extra = {} if max_duracion is None else {"max_duracion": max_duracion}
     tono = None
     if opciones.tonalidad:
         print("🥁 Analizando BPM y tonalidad...")
-        bpm, tono = analizar(ruta_wav)
+        bpm, tono = analizar(ruta, **extra)
     else:
         print("🥁 Analizando BPM...")
-        bpm = calcular_bpm(ruta_wav)
+        bpm = calcular_bpm(ruta, **extra)
 
-    bpm_original = round(bpm)
-    if opciones.bpm_rango:
-        bpm = ajustar_bpm(bpm, opciones.bpm_rango)
-    bpm = round(bpm)
+    bpm_original = None if bpm is None else round(bpm)
+    if bpm is not None:
+        if opciones.bpm_rango:
+            bpm = ajustar_bpm(bpm, opciones.bpm_rango)
+        bpm = round(bpm)
 
     clave = None
     if tono:
         clave = tono.camelot if opciones.camelot else tono.nombre
+    return nombre_con_bpm(nombre, bpm, clave, ext), bpm, bpm_original, tono
 
-    ruta_final = ruta_libre(destino, nombre_con_bpm(nombre, bpm, clave))
-    shutil.move(ruta_wav, ruta_final)
 
-    if bpm != bpm_original:
+def _informar(bpm, bpm_original, tono, opciones, ruta_final) -> None:
+    if bpm is None:
+        print("BPM: no aplica (one-shot)")
+    elif bpm != bpm_original:
         minimo, maximo = opciones.bpm_rango
         print(f"BPM detectado: {bpm_original} → {bpm} (ajustado al rango {minimo:g}-{maximo:g})")
     else:
@@ -60,4 +85,3 @@ def procesar(ruta_wav: str, destino: str, nombre: str, opciones: Opciones) -> st
     elif opciones.tonalidad:
         print("No se ha podido detectar la tonalidad (¿silencio o solo percusión?)")
     print(f"God. Guardado como: {os.path.basename(ruta_final)}")
-    return ruta_final

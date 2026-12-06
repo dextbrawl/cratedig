@@ -51,3 +51,9 @@ def test_ruta_libre_si_existen_varias_añade_3(tmp_path):
     (tmp_path / "x.wav").write_bytes(b"")
     (tmp_path / "x_2.wav").write_bytes(b"")
     assert ruta_libre(str(tmp_path), "x.wav") == str(tmp_path / "x_3.wav")
+
+
+def test_nombre_sin_bpm_y_extension():
+    assert nombre_con_bpm("kick", None, "Am", ".flac") == "kick_Am.flac"
+    assert nombre_con_bpm("kick", None) == "kick.wav"
+    assert nombre_con_bpm("kick", 90, None, ".mp3") == "kick_90BPM.mp3"

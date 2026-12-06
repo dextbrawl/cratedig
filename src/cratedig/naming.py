@@ -15,10 +15,16 @@ def limpiar_nombre(nombre: str, fallback: str = "audio") -> str:
     return nombre or fallback
 
 
-def nombre_con_bpm(nombre: str, bpm: int, tonalidad: str | None = None) -> str:
-    """`fufunk_120BPM.wav`, o `fufunk_120BPM_Am.wav` si se pasa tonalidad."""
-    sufijo = f"_{tonalidad}" if tonalidad else ""
-    return f"{nombre}_{bpm}BPM{sufijo}.wav"
+def nombre_con_bpm(
+    nombre: str, bpm: int | None, tonalidad: str | None = None, ext: str = ".wav"
+) -> str:
+    """`fufunk_120BPM_Am.wav`; sin BPM `fufunk_Am.wav`; sin nada `fufunk.wav`."""
+    partes = [nombre]
+    if bpm is not None:
+        partes.append(f"{bpm}BPM")
+    if tonalidad:
+        partes.append(tonalidad)
+    return "_".join(partes) + ext
 
 
 def ruta_libre(carpeta: str, nombre_archivo: str) -> str:
