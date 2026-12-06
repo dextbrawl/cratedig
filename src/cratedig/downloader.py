@@ -1,0 +1,56 @@
+import os
+import shutil
+
+import yt_dlp
+
+from cratedig.analysis import calcular_bpm
+from cratedig.naming import nombre_con_bpm
+
+
+# Logger pa quitar el ruido de yt-dlp
+class Logger:
+    def debug(self, msg):
+        pass
+
+    def warning(self, msg):
+        pass
+
+    def error(self, msg):
+        print(f"error: {msg}")
+
+
+def obtener_titulo(url: str) -> str:
+    ydl_opts = {"quiet": True, "logger": Logger()}
+    with yt_dlp.YoutubeDL(ydl_opts) as ydl:
+        info = ydl.extract_info(url, download=False)
+        return info.get("title", "audio")
+
+
+def descargar_wav(url: str, output_path: str, nombre_archivo: str) -> str:
+    os.makedirs(output_path, exist_ok=True)
+
+    print("🎵 Descargando...")
+
+    ruta_base = os.path.join(output_path, nombre_archivo)
+    ydl_opts = {
+        "format": "bestaudio/best",
+        "outtmpl": ruta_base + ".%(ext)s",
+        "quiet": True,
+        "logger": Logger(),
+        "postprocessors": [{"key": "FFmpegExtractAudio", "preferredcodec": "wav"}],
+    }
+    with yt_dlp.YoutubeDL(ydl_opts) as ydl:
+        ydl.download([url])
+
+    ruta_wav = ruta_base + ".wav"
+
+    print("🥁 Analizando BPM...")
+    bpm = calcular_bpm(ruta_wav)
+
+    nuevo_nombre = nombre_con_bpm(nombre_archivo, bpm)
+    ruta_nueva = os.path.join(output_path, nuevo_nombre)
+    shutil.move(ruta_wav, ruta_nueva)
+
+    print(f"BPM detectado: {bpm}")
+    print(f"God. Guardado como: {nuevo_nombre}")
+    return ruta_nueva

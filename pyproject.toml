@@ -1,0 +1,31 @@
+[project]
+name = "cratedig"
+version = "0.1.0"
+description = "CLI para productores: descarga audio, lo pasa a WAV, detecta el BPM y lo renombra listo para Ableton."
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.11"
+dependencies = [
+    "librosa>=0.10",
+    "numpy",
+    "yt-dlp",
+]
+
+[project.scripts]
+cratedig = "cratedig.cli:main"
+
+[dependency-groups]
+dev = [
+    "pytest",
+    "ruff",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.ruff]
+line-length = 100
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

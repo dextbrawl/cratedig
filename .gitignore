@@ -1,0 +1,35 @@
+# Audio (nunca se commitea)
+*.wav
+*.mp3
+*.webm
+*.m4a
+*.flac
+*.ogg
+*.aiff
+*.asd
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+
+# Entornos
+.venv/
+venv/
+.env
+
+# Tests / tooling
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Sistema / editores
+.DS_Store
+.idea/
+.vscode/
+
+# Salida local por defecto
+samples/
