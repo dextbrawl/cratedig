@@ -3,7 +3,7 @@ import shutil
 
 import yt_dlp
 
-from cratedig.analysis import calcular_bpm
+from cratedig.analysis import analizar, calcular_bpm
 from cratedig.naming import nombre_con_bpm
 
 
@@ -26,7 +26,13 @@ def obtener_titulo(url: str) -> str:
         return info.get("title", "audio")
 
 
-def descargar_wav(url: str, output_path: str, nombre_archivo: str) -> str:
+def descargar_wav(
+    url: str,
+    output_path: str,
+    nombre_archivo: str,
+    tonalidad: bool = True,
+    camelot: bool = False,
+) -> str:
     os.makedirs(output_path, exist_ok=True)
 
     print("🎵 Descargando...")
@@ -44,13 +50,24 @@ def descargar_wav(url: str, output_path: str, nombre_archivo: str) -> str:
 
     ruta_wav = ruta_base + ".wav"
 
-    print("🥁 Analizando BPM...")
-    bpm = calcular_bpm(ruta_wav)
+    clave = None
+    if tonalidad:
+        print("🥁 Analizando BPM y tonalidad...")
+        bpm, tono = analizar(ruta_wav)
+        if tono:
+            clave = tono.camelot if camelot else tono.nombre
+    else:
+        print("🥁 Analizando BPM...")
+        bpm = calcular_bpm(ruta_wav)
 
-    nuevo_nombre = nombre_con_bpm(nombre_archivo, bpm)
+    nuevo_nombre = nombre_con_bpm(nombre_archivo, bpm, clave)
     ruta_nueva = os.path.join(output_path, nuevo_nombre)
     shutil.move(ruta_wav, ruta_nueva)
 
     print(f"BPM detectado: {bpm}")
+    if clave:
+        print(f"Tonalidad detectada: {tono.nombre} ({tono.camelot})")
+    elif tonalidad:
+        print("No se ha podido detectar la tonalidad (¿silencio o solo percusión?)")
     print(f"God. Guardado como: {nuevo_nombre}")
     return ruta_nueva

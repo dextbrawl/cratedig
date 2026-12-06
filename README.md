@@ -1,14 +1,15 @@
 # cratedig
 
-CLI para productores: baja el audio de una URL, lo convierte a WAV, detecta el BPM y lo renombra como `<nombre>_<BPM>BPM.wav` para arrastrarlo directo a Ableton (o tu DAW).
+CLI para productores: baja el audio de una URL, lo convierte a WAV, detecta el BPM y la tonalidad y lo renombra como `<nombre>_<BPM>BPM_<tono>.wav` para arrastrarlo directo a Ableton (o tu DAW).
 
 ```
 $ cratedig https://... ./samples
 Nombre del archivo [titulo del video]: fufunk
 🎵 Descargando...
-🥁 Analizando BPM...
+🥁 Analizando BPM y tonalidad...
 BPM detectado: 120
-God. Guardado como: fufunk_120BPM.wav
+Tonalidad detectada: Am (8A)
+God. Guardado como: fufunk_120BPM_Am.wav
 ```
 
 ## Requisitos
@@ -48,9 +49,16 @@ pip install -e .
 cratedig <URL> <carpeta_destino>
 ```
 
-Te pregunta el nombre del archivo (Enter = título original) y guarda `<nombre>_<BPM>BPM.wav` en la carpeta destino.
+Te pregunta el nombre del archivo (Enter = título original) y guarda `<nombre>_<BPM>BPM_<tono>.wav` en la carpeta destino.
+
+| Opción | Qué hace |
+|---|---|
+| `--camelot` | Tonalidad en notación Camelot (`fufunk_120BPM_8A.wav`), útil para mezclar en armonía |
+| `--sin-tonalidad` | Solo BPM (`fufunk_120BPM.wav`), más rápido |
 
 > ⚠️ La detección de BPM a veces sale a la mitad o al doble (80 vs 160). Revísalo de oído.
+>
+> ⚠️ La tonalidad se estima con perfiles de Krumhansl-Schmuckler: a veces confunde una tonalidad con su relativa (C vs Am) o con la de una quinta. En samples cortos o muy percusivos, tómala como orientación.
 
 ## Desarrollo
 
@@ -68,7 +76,7 @@ cratedig/
 ├── src/cratedig/
 │   ├── cli.py          # argumentos y flujo principal
 │   ├── downloader.py   # descarga con yt-dlp + renombrado
-│   ├── analysis.py     # detección de BPM con librosa
+│   ├── analysis.py     # detección de BPM y tonalidad con librosa
 │   └── naming.py       # limpieza de nombres de archivo
 ├── tests/
 ├── pyproject.toml
@@ -78,7 +86,7 @@ cratedig/
 
 ## Roadmap
 
-- [ ] Detección de tonalidad (`fufunk_120BPM_Am.wav`, opción Camelot `8A`)
+- [x] Detección de tonalidad (`fufunk_120BPM_Am.wav`, opción Camelot `8A`)
 - [ ] Corrección mitad/doble de BPM (`--bpm-range 90-180`)
 - [ ] Recorte (`--start 1:23 --end 1:45`)
 - [ ] Separación de stems opcional con demucs (`--stems`)
