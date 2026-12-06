@@ -1,4 +1,7 @@
 import argparse
+import sys
+
+from yt_dlp.utils import DownloadError
 
 from cratedig import __version__
 from cratedig.downloader import descargar_wav, obtener_titulo
@@ -25,17 +28,28 @@ def main() -> None:
     parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
     args = parser.parse_args()
 
-    titulo = obtener_titulo(args.url)
-    nombre = input(f"Nombre del archivo [{titulo}]: ").strip() or titulo
-    nombre = limpiar_nombre(nombre)
+    try:
+        titulo = obtener_titulo(args.url)
+        nombre = input(f"Nombre del archivo [{titulo}]: ").strip() or titulo
+        nombre = limpiar_nombre(nombre)
 
-    descargar_wav(
-        args.url,
-        args.destino,
-        nombre,
-        tonalidad=not args.sin_tonalidad,
-        camelot=args.camelot,
-    )
+        descargar_wav(
+            args.url,
+            args.destino,
+            nombre,
+            tonalidad=not args.sin_tonalidad,
+            camelot=args.camelot,
+        )
+    except DownloadError as e:
+        sys.exit(f"error: {_mensaje_limpio(e)}")
+    except (KeyboardInterrupt, EOFError):
+        sys.exit("\ncancelado")
+
+
+def _mensaje_limpio(e: DownloadError) -> str:
+    """Quita el prefijo `ERROR:` de yt-dlp y la coletilla `(caused by ...)`."""
+    msg = str(e).removeprefix("ERROR: ")
+    return msg.split(" (caused by ")[0]
 
 
 if __name__ == "__main__":

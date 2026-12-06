@@ -16,7 +16,8 @@ class Logger:
         pass
 
     def error(self, msg):
-        print(f"error: {msg}")
+        # el error llega como DownloadError y lo pinta la CLI
+        pass
 
 
 def obtener_titulo(url: str) -> str:
