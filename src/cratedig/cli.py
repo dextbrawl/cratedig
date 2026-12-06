@@ -7,7 +7,7 @@ import sys
 
 from yt_dlp.utils import DownloadError
 
-from cratedig import __version__
+from cratedig import __version__, actualizar
 from cratedig.downloader import Entrada, expandir, wav_temporal
 from cratedig.local import Archivo, buscar_audios, procesar_local
 from cratedig.naming import limpiar_nombre
@@ -97,6 +97,18 @@ def main(argv: list[str] | None = None) -> None:
     guardados = 0
     saltados = 0
     fallos: list[tuple[str, str]] = []
+    ofrecido = False
+
+    def error_descarga(titulo: str, e: DownloadError) -> None:
+        # la primera vez que falla yt-dlp se mira si hay versión nueva (las webs cambian)
+        nonlocal ofrecido
+        _fallo(fallos, titulo, _mensaje_limpio(e))
+        if ofrecido:
+            return
+        ofrecido = True
+        if actualizar.ofrecer(preguntar=not args.sin_preguntar):
+            sys.exit("✅ Actualizado. Vuelve a lanzar el mismo comando.")
+
     try:
         # primero se expande todo (playlists → pistas, carpetas → archivos) para numerar
         entradas: list[Entrada | Archivo] = []
@@ -110,7 +122,7 @@ def main(argv: list[str] | None = None) -> None:
             try:
                 nuevas = expandir(fuente)
             except DownloadError as e:
-                _fallo(fallos, fuente, _mensaje_limpio(e))
+                error_descarga(fuente, e)
                 continue
             if not nuevas:
                 _fallo(fallos, fuente, "la playlist está vacía o no tiene pistas disponibles")
@@ -133,7 +145,7 @@ def main(argv: list[str] | None = None) -> None:
                     _bajar(entrada, args.destino, opciones, args.sin_preguntar)
                     guardados += 1
             except DownloadError as e:
-                _fallo(fallos, entrada.titulo, _mensaje_limpio(e))
+                error_descarga(entrada.titulo, e)
             except ErrorRecorte as e:
                 _fallo(fallos, entrada.titulo, str(e))
             except Exception as e:

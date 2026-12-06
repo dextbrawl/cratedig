@@ -51,7 +51,7 @@ What it does: installs [uv](https://docs.astral.sh/uv/) (Astral's Python manager
 cratedig --version
 ```
 
-**Update** (worth doing if downloads stop working, websites change often):
+**Update** (worth doing if downloads stop working, websites change often). If a download fails and a newer version of the downloader is out, cratedig offers to update itself; you can also do it by hand:
 
 ```bash
 uv tool upgrade cratedig

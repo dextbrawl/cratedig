@@ -51,7 +51,7 @@ Qué hace: instala [uv](https://docs.astral.sh/uv/) (el gestor de Python de Astr
 cratedig --version
 ```
 
-**Actualizar** (recomendable si las descargas dejan de funcionar, las webs cambian a menudo):
+**Actualizar** (recomendable si las descargas dejan de funcionar, las webs cambian a menudo). Si una descarga falla y hay una versión nueva del descargador, cratedig te ofrece actualizar él solo; también puedes hacerlo a mano:
 
 ```bash
 uv tool upgrade cratedig
