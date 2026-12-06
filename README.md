@@ -1,16 +1,19 @@
-# cratedig
+# cratedig 🎛️
+
+[![CI](https://github.com/dextbrawl/cratedig/actions/workflows/ci.yml/badge.svg)](https://github.com/dextbrawl/cratedig/actions/workflows/ci.yml)
+![Python](https://img.shields.io/badge/python-3.11%2B-3776AB?logo=python&logoColor=white)
+[![uv](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/uv/main/assets/badge/v0.json)](https://github.com/astral-sh/uv)
+[![Ruff](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/ruff/main/assets/badge/v2.json)](https://github.com/astral-sh/ruff)
+![Análisis](https://img.shields.io/badge/an%C3%A1lisis-DSP%20puro%2C%20sin%20IA-ff69b4)
+[![Licencia](https://img.shields.io/badge/licencia-MIT-green)](LICENSE)
 
 CLI para productores: baja el audio de una o varias URLs (o una playlist entera), lo convierte a WAV, detecta el BPM y la tonalidad y lo renombra como `<nombre>_<BPM>BPM_<tono>.wav` para arrastrarlo directo a Ableton (o tu DAW).
 
-```
-$ cratedig https://... ./samples
-Nombre del archivo [titulo del video]: fufunk
-🎵 Descargando...
-🥁 Analizando BPM y tonalidad...
-BPM detectado: 120
-Tonalidad detectada: Am (8A)
-God. Guardado como: fufunk_120BPM_Am.wav
-```
+<p align="center">
+  <img src="demo/demo.gif" alt="Demo de cratedig: descarga, recorta, detecta 104 BPM y Am (8A) y guarda funkloop_104BPM_8A.wav" width="800">
+</p>
+
+<sub>Audio de la demo: "Funk Game Loop" de Kevin MacLeod ([incompetech.com](https://incompetech.com)), licencia [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). La demo se regenera con `vhs demo/demo.tape`.</sub>
 
 ## Requisitos
 
@@ -103,6 +106,7 @@ cratedig/
 │   ├── recorte.py      # recorte del WAV (--start / --end)
 │   └── naming.py       # limpieza de nombres de archivo
 ├── tests/
+├── demo/               # demo.tape (vhs) → demo.gif del README
 ├── .github/workflows/  # CI: ruff + pytest
 ├── pyproject.toml
 ├── uv.lock
@@ -116,7 +120,7 @@ cratedig/
 - [x] Recorte (`--start 1:23 --end 1:45`)
 - [x] Varias URLs / playlists, flag para no preguntar nombre
 - [x] CI (ruff + pytest)
-- [ ] GIF de demo en el README
+- [x] GIF de demo en el README
 - [ ] Separación de stems con técnicas clásicas (HPSS, REPET), sin IA
 
 ## Aviso legal

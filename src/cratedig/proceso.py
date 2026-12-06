@@ -24,7 +24,7 @@ def procesar(ruta_wav: str, destino: str, nombre: str, opciones: Opciones) -> st
     if opciones.inicio is not None or opciones.fin is not None:
         desde = formatear_tiempo(opciones.inicio or 0)
         hasta = formatear_tiempo(opciones.fin) if opciones.fin is not None else "final"
-        print(f"✂️  Recortando {desde} → {hasta}...")
+        print(f"✂️ Recortando {desde} → {hasta}...")
         recortar_wav(ruta_wav, opciones.inicio, opciones.fin)
 
     tono = None
