@@ -6,6 +6,7 @@ from yt_dlp.utils import DownloadError
 from cratedig import __version__
 from cratedig.downloader import descargar_wav, obtener_titulo
 from cratedig.naming import limpiar_nombre
+from cratedig.recorte import ErrorRecorte, parse_tiempo
 
 
 def main() -> None:
@@ -31,8 +32,22 @@ def main() -> None:
         metavar="MIN-MAX",
         help="dobla o divide a la mitad el BPM hasta que caiga en este rango (p. ej. 90-180)",
     )
+    parser.add_argument(
+        "--start",
+        type=tiempo,
+        metavar="TIEMPO",
+        help="recorta desde aquí (83, 1:23 o 1:02:03)",
+    )
+    parser.add_argument(
+        "--end",
+        type=tiempo,
+        metavar="TIEMPO",
+        help="recorta hasta aquí (83, 1:23 o 1:02:03)",
+    )
     parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
     args = parser.parse_args()
+    if args.start is not None and args.end is not None and args.end <= args.start:
+        parser.error("--end tiene que ir después de --start")
 
     try:
         titulo = obtener_titulo(args.url)
@@ -46,11 +61,23 @@ def main() -> None:
             tonalidad=not args.sin_tonalidad,
             camelot=args.camelot,
             bpm_rango=args.bpm_range,
+            inicio=args.start,
+            fin=args.end,
         )
     except DownloadError as e:
         sys.exit(f"error: {_mensaje_limpio(e)}")
+    except ErrorRecorte as e:
+        sys.exit(f"error: {e}")
     except (KeyboardInterrupt, EOFError):
         sys.exit("\ncancelado")
+
+
+def tiempo(texto: str) -> float:
+    """parse_tiempo para argparse (mensaje de error propio en vez del genérico)."""
+    try:
+        return parse_tiempo(texto)
+    except ValueError as e:
+        raise argparse.ArgumentTypeError(str(e)) from None
 
 
 def rango_bpm(texto: str) -> tuple[float, float]:

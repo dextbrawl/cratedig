@@ -74,7 +74,9 @@ scipy==1.18.1 ; python_full_version >= '3.12'
     #   librosa
     #   scikit-learn
 soundfile==0.14.0
-    # via librosa
+    # via
+    #   cratedig
+    #   librosa
 soxr==1.2.0
     # via librosa
 threadpoolctl==3.8.0

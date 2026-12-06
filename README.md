@@ -55,6 +55,7 @@ Te pregunta el nombre del archivo (Enter = título original) y guarda `<nombre>_
 |---|---|
 | `--camelot` | Tonalidad en notación Camelot (`fufunk_120BPM_8A.wav`), útil para mezclar en armonía |
 | `--sin-tonalidad` | Solo BPM (`fufunk_120BPM.wav`), más rápido |
+| `--start 1:23` / `--end 1:45` | Se queda solo con ese trozo (vale `83`, `1:23`, `1:02:03`). El BPM y la tonalidad se calculan sobre el trozo |
 | `--bpm-range 90-180` | Dobla o divide a la mitad el BPM hasta que caiga en el rango (arregla el típico 80 vs 160) |
 
 > ⚠️ La detección de BPM a veces sale a la mitad o al doble (80 vs 160). Si sabes por dónde anda el género, usa `--bpm-range` (p. ej. `70-140` para hip hop, `120-180` para house/techno/DnB).
@@ -78,6 +79,7 @@ cratedig/
 │   ├── cli.py          # argumentos y flujo principal
 │   ├── downloader.py   # descarga con yt-dlp + renombrado
 │   ├── analysis.py     # detección de BPM y tonalidad con librosa
+│   ├── recorte.py      # recorte del WAV (--start / --end)
 │   └── naming.py       # limpieza de nombres de archivo
 ├── tests/
 ├── pyproject.toml
@@ -89,7 +91,7 @@ cratedig/
 
 - [x] Detección de tonalidad (`fufunk_120BPM_Am.wav`, opción Camelot `8A`)
 - [x] Corrección mitad/doble de BPM (`--bpm-range 90-180`)
-- [ ] Recorte (`--start 1:23 --end 1:45`)
+- [x] Recorte (`--start 1:23 --end 1:45`)
 - [ ] Separación de stems opcional con demucs (`--stems`)
 - [ ] Varias URLs / playlists, flag para no preguntar nombre
 

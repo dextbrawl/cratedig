@@ -32,3 +32,27 @@ def test_rango_bpm_valido():
 def test_rango_bpm_invalido(texto):
     with pytest.raises(argparse.ArgumentTypeError):
         cli.rango_bpm(texto)
+
+
+def test_fallo_interno_de_yt_dlp_sin_traceback(monkeypatch):
+    from cratedig import downloader
+
+    class YDLRoto:
+        def __init__(self, opts):
+            pass
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
+
+        def extract_info(self, url, download):
+            raise KeyError("play-av")
+
+    monkeypatch.setattr(downloader.yt_dlp, "YoutubeDL", YDLRoto)
+    monkeypatch.setattr(sys, "argv", ["cratedig", "https://...", "samples"])
+
+    with pytest.raises(SystemExit) as exc:
+        cli.main()
+    assert "uv lock --upgrade-package yt-dlp" in exc.value.code

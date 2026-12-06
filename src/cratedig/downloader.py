@@ -2,9 +2,11 @@ import os
 import shutil
 
 import yt_dlp
+from yt_dlp.utils import DownloadError
 
 from cratedig.analysis import ajustar_bpm, analizar, calcular_bpm
 from cratedig.naming import nombre_con_bpm
+from cratedig.recorte import formatear_tiempo, recortar_wav
 
 
 # Logger pa quitar el ruido de yt-dlp
@@ -20,11 +22,28 @@ class Logger:
         pass
 
 
+def _ejecutar(ydl_opts: dict, accion):
+    """Corre yt-dlp convirtiendo sus fallos internos en DownloadError con una pista útil.
+
+    Cuando una web cambia, el extractor de yt-dlp revienta con excepciones random
+    (HTMLParseError, KeyError...) en vez de DownloadError. Casi siempre se arregla actualizando.
+    """
+    try:
+        with yt_dlp.YoutubeDL(ydl_opts) as ydl:
+            return accion(ydl)
+    except DownloadError:
+        raise
+    except Exception as e:
+        raise DownloadError(
+            f"yt-dlp ha fallado por dentro ({type(e).__name__}: {e}). "
+            "Prueba a actualizarlo: uv lock --upgrade-package yt-dlp && uv sync"
+        ) from e
+
+
 def obtener_titulo(url: str) -> str:
     ydl_opts = {"quiet": True, "logger": Logger()}
-    with yt_dlp.YoutubeDL(ydl_opts) as ydl:
-        info = ydl.extract_info(url, download=False)
-        return info.get("title", "audio")
+    info = _ejecutar(ydl_opts, lambda ydl: ydl.extract_info(url, download=False))
+    return info.get("title", "audio")
 
 
 def descargar_wav(
@@ -34,6 +53,8 @@ def descargar_wav(
     tonalidad: bool = True,
     camelot: bool = False,
     bpm_rango: tuple[float, float] | None = None,
+    inicio: float | None = None,
+    fin: float | None = None,
 ) -> str:
     os.makedirs(output_path, exist_ok=True)
 
@@ -47,10 +68,19 @@ def descargar_wav(
         "logger": Logger(),
         "postprocessors": [{"key": "FFmpegExtractAudio", "preferredcodec": "wav"}],
     }
-    with yt_dlp.YoutubeDL(ydl_opts) as ydl:
-        ydl.download([url])
+    _ejecutar(ydl_opts, lambda ydl: ydl.download([url]))
 
     ruta_wav = ruta_base + ".wav"
+
+    if inicio is not None or fin is not None:
+        desde = formatear_tiempo(inicio or 0)
+        hasta = formatear_tiempo(fin) if fin is not None else "final"
+        print(f"✂️  Recortando {desde} → {hasta}...")
+        try:
+            recortar_wav(ruta_wav, inicio, fin)
+        except Exception:
+            os.remove(ruta_wav)  # que no quede el WAV entero a medias
+            raise
 
     clave = None
     if tonalidad:
